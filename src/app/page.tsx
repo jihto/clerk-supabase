@@ -1,103 +1,284 @@
-import Image from "next/image";
+'use client'
+
+import { useUser, useSession } from '@clerk/nextjs'
+import { createClerkSupabaseClient } from '@/lib/supabase-client'
+import { useEffect, useState, useCallback } from 'react'
+import { SignInButton, SignUpButton, UserButton } from '@clerk/nextjs'
+import NoSSR from '@/components/NoSSR'
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [tasks, setTasks] = useState<any[]>([]) // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [loading, setLoading] = useState(true)
+  const [taskName, setTaskName] = useState('')
+  const [clerkError, setClerkError] = useState<string | null>(null)
+  const { user, isLoaded: userLoaded } = useUser()
+  const { session } = useSession()
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  // Create Supabase client with Clerk session token
+  const [sessionToken, setSessionToken] = useState<string | null>(null)
+  
+  useEffect(() => {
+    if (session) {
+      session.getToken().then(token => {
+        setSessionToken(token)
+        setClerkError(null)
+      }).catch(error => {
+        console.error('Error getting session token:', error)
+        setClerkError('Failed to get session token')
+      })
+    } else {
+      setSessionToken(null)
+    }
+  }, [session])
+
+  const loadTasks = useCallback(async () => {
+    if (!userLoaded || !user || !sessionToken) {
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    try {
+      const supabaseClient = createClerkSupabaseClient(sessionToken)
+      const { data, error } = await supabaseClient.from('tasks').select()
+      if (error) {
+        console.error('Error loading tasks:', error)
+      } else {
+        setTasks(data || [])
+      }
+    } catch (error) {
+      console.error('Error loading tasks:', error)
+    } finally {
+      setLoading(false)
+    }
+  }, [user, userLoaded, sessionToken])
+
+  useEffect(() => {
+    loadTasks()
+  }, [loadTasks])
+
+  const createTask = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!taskName.trim() || !sessionToken) return
+
+    try {
+      const supabaseClient = createClerkSupabaseClient(sessionToken)
+      const { error } = await supabaseClient.from('tasks').insert({
+        name: taskName,
+      })
+
+      if (error) {
+        console.error('Error creating task:', error)
+        alert(`Error creating task: ${error.message}. Please check the Supabase configuration.`)
+      } else {
+        setTaskName('')
+        // Reload tasks
+        await loadTasks()
+      }
+    } catch (error) {
+      console.error('Error creating task:', error)
+      alert(`Error creating task: ${error}. Please check the Supabase configuration.`)
+    }
+  }, [taskName, sessionToken, loadTasks])
+
+  // Show error state if Clerk is not working properly
+  if (clerkError) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="max-w-md w-full space-y-8">
+          <div>
+            <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
+              Authentication Error
+            </h2>
+            <p className="mt-2 text-center text-sm text-gray-600">
+              {clerkError}
+            </p>
+          </div>
+          <div className="mt-8 space-y-4">
+            <div className="bg-red-50 border border-red-200 rounded-md p-4">
+              <h3 className="text-sm font-medium text-red-800">Troubleshooting:</h3>
+              <ul className="mt-2 text-sm text-red-700 list-disc list-inside">
+                <li>Check your Clerk environment variables</li>
+                <li>Ensure your Clerk application is properly configured</li>
+                <li>Try refreshing the page</li>
+              </ul>
+            </div>
+          </div>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+      </div>
+    )
+  }
+
+  if (!userLoaded) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-lg">Loading...</div>
+      </div>
+    )
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="py-12">
+            <div className="text-center">
+              <h1 className="text-4xl font-bold text-gray-900 sm:text-5xl md:text-6xl">
+                Welcome to Next.js + Clerk + Supabase
+              </h1>
+              <p className="mt-3 max-w-md mx-auto text-base text-gray-500 sm:text-lg md:mt-5 md:text-xl md:max-w-3xl">
+                A modern full-stack application with Next.js, Clerk authentication, and Supabase database
+              </p>
+            </div>
+
+            <div className="mt-10 flex justify-center space-x-4">
+              <NoSSR>
+                <SignInButton mode="modal">
+                  <button className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded">
+                    Sign In
+                  </button>
+                </SignInButton>
+                <SignUpButton mode="modal">
+                  <button className="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded">
+                    Sign Up
+                  </button>
+                </SignUpButton>
+              </NoSSR>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="py-12">
+          <div className="flex justify-between items-center mb-8">
+            <div>
+              <h1 className="text-4xl font-bold text-gray-900">
+                Welcome, {user.firstName || user.emailAddresses[0].emailAddress}!
+              </h1>
+              <p className="mt-2 text-gray-600">
+                Manage your tasks with Clerk authentication and Supabase database
+              </p>
+            </div>
+            <NoSSR>
+              <UserButton afterSignOutUrl="/" />
+            </NoSSR>
+          </div>
+
+          <div className="bg-white shadow rounded-lg p-6">
+            <h2 className="text-lg font-medium text-gray-900 mb-4">
+              Your Tasks
+            </h2>
+
+            {loading && <p className="text-gray-500">Loading tasks...</p>}
+
+            {!loading && tasks.length > 0 && (
+              <div className="space-y-2">
+                {tasks.map((task: any) => ( // eslint-disable-line @typescript-eslint/no-explicit-any
+                  <div key={task.id} className="flex items-center justify-between p-3 bg-gray-50 rounded">
+                    <span>{task.name}</span>
+                    <span className="text-sm text-gray-500">ID: {task.id}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {!loading && tasks.length === 0 && (
+              <p className="text-gray-500">No tasks found. Create your first task below!</p>
+            )}
+
+            <form onSubmit={createTask} className="mt-6">
+              <div className="flex space-x-2">
+                <input
+                  type="text"
+                  placeholder="Enter new task"
+                  value={taskName}
+                  onChange={(e) => setTaskName(e.target.value)}
+                  className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+                <button
+                  type="submit"
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded"
+                >
+                  Add Task
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="bg-white overflow-hidden shadow rounded-lg">
+              <div className="p-5">
+                <div className="flex items-center">
+                  <div className="flex-shrink-0">
+                    <div className="w-8 h-8 bg-indigo-500 rounded-md flex items-center justify-center">
+                      <span className="text-white font-bold">N</span>
+                    </div>
+                  </div>
+                  <div className="ml-5 w-0 flex-1">
+                    <dl>
+                      <dt className="text-sm font-medium text-gray-500 truncate">
+                        Next.js
+                      </dt>
+                      <dd className="text-lg font-medium text-gray-900">
+                        React Framework
+                      </dd>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white overflow-hidden shadow rounded-lg">
+              <div className="p-5">
+                <div className="flex items-center">
+                  <div className="flex-shrink-0">
+                    <div className="w-8 h-8 bg-purple-500 rounded-md flex items-center justify-center">
+                      <span className="text-white font-bold">C</span>
+                    </div>
+                  </div>
+                  <div className="ml-5 w-0 flex-1">
+                    <dl>
+                      <dt className="text-sm font-medium text-gray-500 truncate">
+                        Clerk
+                      </dt>
+                      <dd className="text-lg font-medium text-gray-900">
+                        Authentication
+                      </dd>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white overflow-hidden shadow rounded-lg">
+              <div className="p-5">
+                <div className="flex items-center">
+                  <div className="flex-shrink-0">
+                    <div className="w-8 h-8 bg-green-500 rounded-md flex items-center justify-center">
+                      <span className="text-white font-bold">S</span>
+                    </div>
+                  </div>
+                  <div className="ml-5 w-0 flex-1">
+                    <dl>
+                      <dt className="text-sm font-medium text-gray-500 truncate">
+                        Supabase
+                      </dt>
+                      <dd className="text-lg font-medium text-gray-900">
+                        Database
+                      </dd>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
-  );
+  )
 }
