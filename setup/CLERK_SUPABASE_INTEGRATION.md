@@ -92,6 +92,11 @@ CREATE POLICY "Users can view their own tasks" ON tasks
 CREATE POLICY "Users can insert their own tasks" ON tasks
   FOR INSERT WITH CHECK (auth.jwt()->>'sub' = user_id);
 
+CREATE POLICY "Users can update their own tasks" ON tasks
+  FOR UPDATE USING (auth.jwt()->>'sub' = user_id);
+
+CREATE POLICY "Users can delete their own tasks" ON tasks
+  FOR DELETE USING (auth.jwt()->>'sub' = user_id);
 ```
 
 ## Step 3: Environment Variables
@@ -155,89 +160,7 @@ ngrok http 3000
 # Example: https://abc123.ngrok.io/api/webhooks/clerk
 ```
 
-## Step 5: Code Implementation
-
-### A. Supabase Client with Clerk Integration
-
-The project includes custom Supabase clients that automatically inject Clerk session tokens:
-
-**Client-side (`src/lib/supabase-client.ts`):**
-```typescript
-import { createClient } from '@supabase/supabase-js'
-
-export function createClerkSupabaseClient(sessionToken: string | null) {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      global: {
-        headers: {
-          Authorization: sessionToken ? `Bearer ${sessionToken}` : '',
-        },
-      },
-    }
-  )
-}
-```
-
-**Server-side (`src/lib/supabase-server.ts`):**
-```typescript
-import { createClient } from '@supabase/supabase-js'
-import { auth } from '@clerk/nextjs/server'
-
-export async function createServerSupabaseClient() {
-  const { getToken } = await auth()
-  const token = await getToken()
-  
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      global: {
-        headers: {
-          Authorization: token ? `Bearer ${token}` : '',
-        },
-      },
-    }
-  )
-}
-```
-
-### B. Using in Components
-
-**Client Component Example:**
-```typescript
-'use client'
-import { useUser, useSession } from '@clerk/nextjs'
-import { createClerkSupabaseClient } from '@/lib/supabase-client'
-
-export default function MyComponent() {
-  const { user } = useUser()
-  const { session } = useSession()
-  
-  useEffect(() => {
-    if (session) {
-      session.getToken().then(token => {
-        const supabase = createClerkSupabaseClient(token)
-        // Use supabase client with automatic authentication
-      })
-    }
-  }, [session])
-}
-```
-
-**Server Component Example:**
-```typescript
-import { createServerSupabaseClient } from '@/lib/supabase-server'
-
-export default async function ServerComponent() {
-  const supabase = await createServerSupabaseClient()
-  const { data } = await supabase.from('tasks').select()
-  // Data is automatically filtered by RLS policies
-}
-```
-
-## Step 6: Testing the Integration
+## Step 5: Testing the Integration
 
 ### A. Test Authentication Flow
 
@@ -261,7 +184,7 @@ export default async function ServerComponent() {
 4. Update your profile in Clerk Dashboard
 5. Verify the changes sync to Supabase
 
-## Step 7: Row Level Security (RLS)
+## Step 6: Row Level Security (RLS)
 
 The integration uses RLS policies to ensure data security:
 
@@ -343,76 +266,6 @@ CREATE POLICY "Users can insert their own tasks" ON tasks
    SELECT * FROM profiles;
    SELECT * FROM tasks;
    ```
-
-## Production Deployment
-
-### A. Environment Variables
-
-Set these in your production environment:
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
-- `CLERK_SECRET_KEY`
-- `CLERK_WEBHOOK_SECRET`
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-
-### B. Webhook URL
-
-Update Clerk webhook URL to your production domain:
-```
-https://your-production-domain.com/api/webhooks/clerk
-```
-
-### C. Security Considerations
-
-1. **Never expose service role key** in client-side code
-2. **Use HTTPS** for all webhook endpoints
-3. **Validate webhook signatures** (already implemented)
-4. **Monitor webhook logs** for errors
-5. **Regular security audits** of RLS policies
-
-## Advanced Features
-
-### A. Custom User Metadata
-
-Add custom fields to profiles table:
-```sql
-ALTER TABLE profiles ADD COLUMN phone TEXT;
-ALTER TABLE profiles ADD COLUMN company TEXT;
-```
-
-### B. Organization Support
-
-For multi-tenant applications:
-```sql
-CREATE TABLE organizations (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
-CREATE TABLE organization_members (
-  user_id TEXT REFERENCES profiles(id),
-  organization_id TEXT REFERENCES organizations(id),
-  role TEXT DEFAULT 'member',
-  PRIMARY KEY (user_id, organization_id)
-);
-```
-
-### C. Real-time Subscriptions
-
-Enable real-time updates:
-```typescript
-const supabase = createClerkSupabaseClient(sessionToken)
-
-supabase
-  .channel('tasks')
-  .on('postgres_changes', 
-    { event: 'INSERT', schema: 'public', table: 'tasks' },
-    (payload) => console.log('New task:', payload)
-  )
-  .subscribe()
-```
 
 ## Support
 

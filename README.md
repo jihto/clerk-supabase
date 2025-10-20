@@ -17,15 +17,15 @@ A modern full-stack application built with Next.js, Clerk authentication, Supaba
 ### Prerequisites
 
 - [Bun](https://bun.sh) installed on your machine
-- A [Clerk](https://clerk.com) account and application
-- A [Supabase](https://supabase.com) account and project
+- [Clerk](https://clerk.com) account and application
+- [Supabase](https://supabase.com) account and project
 
 ### Installation
 
 1. Clone the repository:
 ```bash
-git clone <your-repo-url>
-cd clerk-supabase
+   git clone <your-repo-url>
+   cd clerk-supabase
 ```
 
 2. Install dependencies:
@@ -33,13 +33,13 @@ cd clerk-supabase
 bun install
 ```
 
-3. Set up environment variables:
+3. Set up project follow 2 step bellow:
 ```bash
-# Option 1: Use the setup script (recommended)
-./setup-env.sh
+# Step 1: Use the setup script (recommended)
+./setup/CLERK_SUPABASE_INTEGRATION.md
 
-# Option 2: Manual setup
-cp .env.example .env.local
+# Step 2: Manual setup
+./setup/CLERK_WRAPPER_SETUP.md
 ```
 
 4. Configure your services:
@@ -51,6 +51,7 @@ cp .env.example .env.local
 # Clerk Configuration
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
 CLERK_SECRET_KEY=sk_test_...
+CLERK_WEBHOOK_SECRET=whsec_...
 
 # Supabase Configuration (for database only)
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
@@ -58,7 +59,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ```
 
-### Development
+### 🚀 Development
 
 Start the development server:
 
@@ -67,19 +68,6 @@ bun dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-### Integration Setup
-
-1. **Set up Clerk as Supabase Auth Provider**:
-   - In Clerk Dashboard → Integrations → Supabase → Activate integration
-   - Copy your Clerk domain
-   - In Supabase Dashboard → Authentication → Providers → Add Clerk
-   - Paste your Clerk domain
-
-2. **Database Setup**:
-   - Run the SQL in `supabase-setup.sql` in your Supabase SQL Editor
-   - This creates a sample `tasks` table with RLS policies
-   - Users can only access their own data automatically
 
 ### Project Structure
 
@@ -95,7 +83,7 @@ src/
 └── middleware.ts       # Clerk middleware for route protection
 ```
 
-### Authentication
+### 🔐 Authentication
 
 The project uses Clerk for authentication with Supabase as the database:
 
@@ -149,25 +137,3 @@ The project uses Clerk for authentication with Supabase as the database:
 3. **Clerk authentication not working**: Ensure your Clerk keys are correct and your domain is configured in Supabase.
 
 4. **Database access denied**: Make sure you've run the SQL setup from `supabase-setup.sql` in your Supabase dashboard.
-
-## Integration Guide
-
-For detailed setup instructions, see [CLERK_SUPABASE_INTEGRATION.md](./CLERK_SUPABASE_INTEGRATION.md).
-
-This guide covers:
-- Setting up Clerk as a Supabase third-party auth provider
-- Creating RLS policies for data isolation
-- Using Clerk hooks with Supabase client
-- Troubleshooting common issues
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
-
-## License
-
-MIT License - see LICENSE file for details.
